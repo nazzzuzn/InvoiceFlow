@@ -14,3 +14,33 @@ export async function requestTestnetFunds(publicKey) {
   }
   return res.json()
 }
+
+export async function findPaymentByMemo(publicKey, memo) {
+  const res = await server
+    .transactions()
+    .forAccount(publicKey)
+    .order('desc')
+    .limit(50)
+    .call()
+
+  for (const tx of res.records) {
+    if (tx.memo_type !== 'text' || !tx.memo) continue
+    if (!tx.memo.includes(memo)) continue
+
+    const ops = await server.operations().forTransaction(tx.hash).call()
+    const payment = ops.records.find(
+      (op) => op.type === 'payment' && op.to === publicKey && op.asset_type === 'native',
+    )
+    if (payment) {
+      return {
+        hash: tx.hash,
+        amount: parseFloat(payment.amount),
+        from: payment.from,
+        memo: tx.memo,
+        createdAt: tx.created_at,
+      }
+    }
+  }
+
+  return null
+}

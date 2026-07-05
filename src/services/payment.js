@@ -2,14 +2,15 @@ import {
   TransactionBuilder,
   Operation,
   Asset,
+  Memo,
 } from '@stellar/stellar-sdk'
 import { signTransaction } from '@stellar/freighter-api'
 import { server, NETWORK_PASSPHRASE } from '../config/stellar'
 
-export async function sendPayment(publicKey, destination, amount) {
+export async function sendPayment(publicKey, destination, amount, memo) {
   const sourceAccount = await server.loadAccount(publicKey)
 
-  const transaction = new TransactionBuilder(sourceAccount, {
+  const builder = new TransactionBuilder(sourceAccount, {
     fee: '100',
     networkPassphrase: NETWORK_PASSPHRASE,
   })
@@ -20,8 +21,12 @@ export async function sendPayment(publicKey, destination, amount) {
         amount: amount.toString(),
       }),
     )
-    .setTimeout(30)
-    .build()
+
+  if (memo) {
+    builder.addMemo(Memo.text(memo.slice(0, 28)))
+  }
+
+  const transaction = builder.setTimeout(30).build()
 
   const signedXdr = await signTransaction(transaction.toXDR(), {
     networkPassphrase: NETWORK_PASSPHRASE,
